@@ -162,6 +162,20 @@ details.guide h4{ margin:12px 0 4px; font-family:"Barlow Condensed",sans-serif; 
 details.guide ul{ margin:0; padding-left:18px; font-size:14px; }
 details.guide li{ margin-bottom:6px; }
 details.guide p{ font-size:14px; margin:8px 0; }
+.slot .job{ grid-column:2; font-size:14px; margin:2px 0 0; }
+.slot .job b{ color:var(--accent); font-weight:600; }
+@media (max-width:460px){ .slot .job{ grid-column:1; } }
+.banplan{ margin-top:14px; }
+.bancols{ display:grid; gap:14px; margin-top:8px; }
+@media (min-width:720px){ .bancols{ grid-template-columns:1fr 1fr; } }
+.bancol h4{ margin:0; font-family:"Barlow Condensed",sans-serif; font-size:18px; font-weight:600; color:var(--ban); }
+.bancol ol{ margin:6px 0 0; padding-left:22px; display:grid; gap:6px; }
+.bancol li b{ font-family:"Barlow Condensed",sans-serif; font-size:19px; font-weight:700; margin-right:6px; }
+.bancol li span{ display:block; font-size:13px; color:var(--muted); }
+.bancol li .ok{ display:inline; color:var(--accent); font-weight:600; }
+.bancol li.done b{ text-decoration:line-through; opacity:.6; }
+.plan .spawn{ grid-column:1 / -1; }
+.spawn .spawn-name{ font-family:"Barlow Condensed",sans-serif; font-weight:700; font-size:26px; line-height:1.1; color:var(--accent); margin-bottom:4px; }
 .empty{ margin-top:30px; padding:20px; border:1px dashed var(--line); border-radius:6px; color:var(--muted); text-align:center; }
 @media (prefers-reduced-motion: no-preference){
   .result{ animation:none; }
@@ -351,11 +365,36 @@ function threats(side, m, s){
     .map(o=>({o,p:score(enemy,o[0],m,s) + (BANPCT[o[0]]||0)/4}))
     .sort((a,b)=>b.p-a.p).slice(0,4).map(r=>r.o);
 }
-function banAdvice(side, m, s){
-  const enemy = side==="atk"?"def":"atk";
-  const top = OPS[enemy].filter(o=>COUNTER[o[0]]).map(o=>({n:o[0],p:score(enemy,o[0],m,s)*0.5+(BANPCT[o[0]]||0)})).sort((a,b)=>b.p-a.p);
-  const ours = OPS[side].map(o=>({n:o[0],p:score(side,o[0],m,s)*0.5+(BANPCT[o[0]]||0)})).sort((a,b)=>b.p-a.p);
-  return {ban: top.slice(0,2).map(x=>x.n), expect: ours.slice(0,2).map(x=>x.n)};
+// Who to ban on this map/site, for each side's ops. Bans hit both teams, so our mains are skipped.
+function banPlan(m, s){
+  const plan = {};
+  ["def","atk"].forEach(side=>{
+    const siteList = s ? (side==="atk"? s[3] : s[4]) : [];
+    const mapList = side==="atk"? m.atk : m.def;
+    const skipped = [];
+    plan[side] = { list: OPS[side].map(o=>{
+        const n = o[0], why = [];
+        if(siteList.includes(n)) why.push("key op on this site");
+        else if(mapList.includes(n)) why.push("strong on this map");
+        if(BANPCT[n]) why.push(`banned ${BANPCT[n]}% in ranked`);
+        // weighted toward this map/site; ranked ban rate still counts so meta threats aren't missed
+        const p = TIERPTS[o[1]] + (mapList.includes(n)?20:0) + (siteList.includes(n)?25:0) + (BANPCT[n]||0)*0.25;
+        return {n, p, why, done: state.bans[side].includes(n)};
+      })
+      .filter(x=>{ if(state.mains[side].includes(x.n)){ skipped.push(x.n); return false; } return true; })
+      .sort((a,b)=>b.p-a.p).slice(0,MAX_BANS), skipped };
+  });
+  return plan;
+}
+function spawnCall(m, s, side){
+  const title = side==="atk" ? "Where to spawn" : "Where they'll likely spawn";
+  const info = (typeof SPAWNS!=="undefined") && SPAWNS[m.n];
+  if(!info) return "";
+  if(!s) return `<div class="card spawn"><h3>${title}</h3><p>Spawns: ${info.list.map(esc).join(" · ")}</p><p class="other">Pick a site for the spawn call.</p></div>`;
+  const call = info.sites[s[0]];
+  if(!call) return "";
+  const others = info.list.filter(x=>x!==call[0]);
+  return `<div class="card spawn"><h3>${title}</h3><p class="spawn-name">${esc(call[0])}</p><p>${esc(call[1])}</p>${side==="def"?`<p class="other">Watch for spawn-peeks if you hold windows or doors facing it.</p>`:""}${others.length?`<p class="other">Other spawns: ${others.map(esc).join(" · ")}</p>`:""}</div>`;
 }
 
 /* ---------- Output ---------- */
@@ -366,17 +405,17 @@ function renderOut(){
   const side = state.side;
   const line = buildLineup(side,m,s);
   const th = threats(side,m,s);
-  const adv = banAdvice(side,m,s);
-  const enemyWord = side==="atk"?"defender":"attacker";
-  const anyBans = state.bans.atk.length || state.bans.def.length;
+  const bp = banPlan(m,s);
 
   let html = `<section class="result" aria-live="polite">
     <h2>${side==="atk"?"Attack":"Defense"} lineup</h2>
     <p class="lead">${s?esc(s[0]):"Map-wide picks. Choose a site for a sharper call."}</p>`;
 
-  if(!anyBans){
-    html += `<div class="callout"><b>Ban phase:</b> ban ${adv.ban.map(n=>`<b>${esc(n)}</b>`).join(" or ")} as your ${enemyWord}. Expect them to take ${adv.expect.map(esc).join(" or ")} from you; the backups below are ready either way.</div>`;
-  }
+  const banCol = (side, title, sub) => `<div class="bancol"><h4>${title}</h4><p class="other">${sub}</p><ol>` +
+    bp[side].list.map(x=>`<li${x.done?' class="done"':""}><b>${esc(x.n)}</b>${x.done?' <span class="ok">✓ banned</span>':""}<span>${esc(x.why.join(" · ")||"top tier this season")}</span></li>`).join("") +
+    `</ol>${bp[side].skipped.length?`<p class="other">Not banning your mains: ${bp[side].skipped.map(esc).join(", ")}</p>`:""}</div>`;
+  html += `<div class="card banplan"><h3>Ban plan · ${esc(s? s[0] : m.n)}</h3><p class="other">Bans hit both teams, so this covers both halves. Ban in order; skip any already gone.</p><div class="bancols">` +
+    banCol("def","Ban these defenders","helps our attack") + banCol("atk","Ban these attackers","helps our defense") + `</div></div>`;
   if(m.note){ html += `<div class="callout"><b>Map update:</b> ${esc(m.note)}</div>`; }
 
   html += `<div class="lineup">` + line.map(sl=>{
@@ -386,12 +425,13 @@ function renderOut(){
       <div class="role">${esc(sl.label)}</div>
       <div class="pick">${esc(o[0])}<span class="tier">${o[1]}</span>${rising?'<span class="tag">Y11S4 buff</span>':""}${state.mains[side].includes(o[0])?'<span class="tag">★ our main</span>':""}${sl.lost?`<span class="tag" style="background:var(--ban);color:#fff">${esc(sl.lost)} banned</span>`:""}</div>
       <p class="why">${esc(o[3])}</p>
+      ${JOB[o[0]]?`<p class="job"><b>Your job:</b> ${esc(JOB[o[0]])}</p>`:""}
       ${sl.alts.length?`<p class="alts">If taken: <span>${sl.alts.map(esc).join("</span>, <span>")}</span></p>`:""}
       <p class="coach">${esc(sl.coach)}</p>
     </div>`;
   }).join("") + `</div>`;
 
-  html += `<div class="plan">`;
+  html += `<div class="plan">` + spawnCall(m,s,side);
   if(s){
     const mine = side==="atk"? s[1] : s[2];
     const theirs = side==="atk"? s[2] : s[1];
