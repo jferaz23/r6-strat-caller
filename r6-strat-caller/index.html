@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Siege Strat Caller — Y11S4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e7eaee; --panel:#f6f7f9; --line:#c9cfd6; --ink:#1b2129; --muted:#5a6573;
+  --atk:#c25a00; --def:#1d5fcf; --ban:#b3261e; --accent:var(--atk); --accent-ink:#fff;
+  --chip:#ffffff; --chip-on:var(--accent);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1a1f25; --panel:#232a32; --line:#36404b; --ink:#e8ecf0; --muted:#9aa6b3;
+    --atk:#f08a24; --def:#4c95ff; --ban:#ff6b5e; --accent-ink:#11161b; --chip:#2b333c;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#1a1f25; --panel:#232a32; --line:#36404b; --ink:#e8ecf0; --muted:#9aa6b3;
+  --atk:#f08a24; --def:#4c95ff; --ban:#ff6b5e; --accent-ink:#11161b; --chip:#2b333c;
+  color-scheme:dark;
+}
+body[data-side="def"]{ --accent:var(--def); }
+:root{ box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+html{ scroll-padding-top:calc(env(safe-area-inset-top,0px) + 64px); }
+*,*::before,*::after{ box-sizing:inherit; }
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:400 16px/1.5 "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{ content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px); z-index:10; background:var(--panel); }
+h1,h2,h3,.cond{ font-family:"Barlow Condensed", "Arial Narrow", sans-serif; }
+button{ font:inherit; color:inherit; }
+button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+
+/* Top bar */
+.bar{
+  position:sticky; top:env(safe-area-inset-top,0px); z-index:5;
+  background:var(--panel); border-bottom:3px solid var(--accent);
+  padding:10px 16px; display:flex; align-items:center; gap:12px;
+}
+.bar .title{ font-family:"Barlow Condensed",sans-serif; font-weight:700; font-size:20px; letter-spacing:.01em; line-height:1.1; }
+.bar .season{ color:var(--muted); font-size:13px; }
+.side{ margin-left:auto; display:flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.side button{
+  border:0; background:transparent; padding:8px 14px; cursor:pointer;
+  font-family:"Barlow Condensed",sans-serif; font-weight:600; font-size:17px; min-width:84px;
+}
+.side button[aria-pressed="true"][data-v="atk"]{ background:var(--atk); color:var(--accent-ink); }
+.side button[aria-pressed="true"][data-v="def"]{ background:var(--def); color:var(--accent-ink); }
+
+main{ max-width:880px; margin:0 auto; padding:16px 16px 48px; }
+
+/* Map hero */
+.hero{ padding:6px 0 4px; }
+.hero .mapname{
+  font-family:"Barlow Condensed",sans-serif; font-weight:700; line-height:.95;
+  font-size:clamp(44px, 11vw, 84px); margin:0; letter-spacing:-.01em;
+}
+.hero .sub{ color:var(--muted); margin-top:6px; font-size:15px; }
+.hero .sub b{ color:var(--accent); font-weight:600; }
+
+section.step{ margin-top:22px; }
+.step h2{ font-size:22px; font-weight:600; margin:0 0 8px; display:flex; align-items:baseline; gap:10px; }
+.step h2 small{ font-family:"Barlow",sans-serif; font-size:13px; font-weight:400; color:var(--muted); }
+
+.chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.chip{
+  border:1px solid var(--line); background:var(--chip); border-radius:4px;
+  padding:7px 11px; cursor:pointer; font-size:15px; line-height:1.2;
+}
+.chip[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+.chip.site{ font-family:"Barlow Condensed",sans-serif; font-size:17px; font-weight:500; }
+.chip .fl{ opacity:.7; font-size:13px; margin-right:4px; }
+
+/* Bans */
+.bans{ display:grid; gap:14px; }
+@media (min-width:720px){ .bans{ grid-template-columns:1fr 1fr; } }
+.banbox{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px; }
+.banbox h3{ margin:0 0 2px; font-size:18px; font-weight:600; }
+.banbox p{ margin:0 0 10px; color:var(--muted); font-size:13px; }
+.opgrid{ display:flex; flex-wrap:wrap; gap:5px; }
+.op{
+  border:1px solid var(--line); background:var(--chip); border-radius:3px; padding:5px 8px;
+  font-size:14px; cursor:pointer; line-height:1.15;
+}
+.op .t{ font-family:"Barlow Condensed",sans-serif; font-weight:700; font-size:12px; color:var(--muted); margin-left:4px; }
+.op[aria-pressed="true"]{ background:var(--ban); border-color:var(--ban); color:#fff; text-decoration:line-through; text-decoration-thickness:2px; }
+.op[aria-pressed="true"] .t{ color:#fff; }
+.op:disabled{ opacity:.4; cursor:not-allowed; }
+.banned-line{ margin-top:10px; font-size:14px; min-height:21px; }
+.banned-line b{ color:var(--ban); }
+.clear{ border:0; background:none; color:var(--muted); text-decoration:underline; cursor:pointer; padding:0; font-size:13px; }
+
+/* Results */
+.result{ margin-top:30px; border-top:3px solid var(--accent); padding-top:16px; }
+.result > h2{ font-size:30px; font-weight:700; margin:0; line-height:1.05; }
+.result > .lead{ color:var(--muted); margin:4px 0 0; }
+
+.callout{
+  margin-top:14px; background:var(--panel); border-left:4px solid var(--accent);
+  padding:10px 14px; border-radius:0 6px 6px 0; font-size:15px;
+}
+.callout b{ font-weight:600; }
+
+.lineup{ margin-top:16px; display:grid; gap:8px; }
+.slot{
+  display:grid; grid-template-columns:110px 1fr; gap:4px 14px; align-items:start;
+  background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px;
+}
+.slot .role{ font-size:13px; color:var(--muted); padding-top:6px; }
+.slot .pick{ font-family:"Barlow Condensed",sans-serif; font-weight:700; font-size:28px; line-height:1; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.tier{ font-family:"Barlow Condensed",sans-serif; font-size:13px; font-weight:700; border:1.5px solid currentColor; border-radius:3px; padding:0 5px; line-height:1.4; color:var(--accent); }
+.tag{ font-family:"Barlow",sans-serif; font-size:12px; font-weight:600; background:var(--accent); color:var(--accent-ink); border-radius:3px; padding:1px 6px; }
+.slot .why{ grid-column:2; font-size:14px; color:var(--ink); margin:0; }
+.slot .alts{ grid-column:2; font-size:13px; color:var(--muted); margin:0; }
+.slot .alts span{ color:var(--ink); font-weight:500; }
+@media (max-width:460px){
+  .slot{ grid-template-columns:1fr; }
+  .slot .role{ padding-top:0; }
+  .slot .why, .slot .alts, .slot .coach{ grid-column:1; }
+}
+
+.plan{ margin-top:22px; display:grid; gap:12px; }
+@media (min-width:720px){ .plan{ grid-template-columns:1fr 1fr; } }
+.card{ background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:14px; }
+.card h3{ margin:0 0 6px; font-size:20px; font-weight:600; }
+.card p{ margin:0 0 8px; font-size:15px; }
+.card p:last-child{ margin-bottom:0; }
+.card .other{ color:var(--muted); font-size:14px; }
+
+.threats{ list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+.threats li{ font-size:14px; }
+.threats li b{ font-family:"Barlow Condensed",sans-serif; font-size:19px; font-weight:700; margin-right:6px; }
+.threats li .ban{ font-size:12px; color:var(--muted); }
+
+details.season{ margin-top:22px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; }
+details.season summary{ cursor:pointer; font-family:"Barlow Condensed",sans-serif; font-weight:600; font-size:20px; }
+details.season ul{ margin:10px 0 0; padding-left:18px; font-size:14px; }
+details.season li{ margin-bottom:6px; }
+.foot{ margin-top:22px; color:var(--muted); font-size:12px; }
+
+.seg{ display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; margin:0 0 10px; }
+.seg button{ border:0; background:transparent; padding:7px 12px; cursor:pointer; font-family:"Barlow Condensed",sans-serif; font-weight:600; font-size:16px; }
+.seg button[aria-pressed="true"]{ background:var(--ink); color:var(--bg); }
+.op.main{ border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+body[data-mode="main"] .op[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); text-decoration:none; }
+body[data-mode="main"] .op[aria-pressed="true"] .t{ color:var(--accent-ink); }
+body[data-mode="main"] .op.isban{ opacity:.45; text-decoration:line-through; }
+.banned-line .mn{ color:var(--accent); font-weight:600; }
+.slot .coach{ grid-column:2; font-size:13px; margin:4px 0 0; padding-left:8px; border-left:2px solid var(--accent); }
+details.guide{ margin-top:22px; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:12px 14px; }
+details.guide summary{ cursor:pointer; font-family:"Barlow Condensed",sans-serif; font-weight:600; font-size:20px; }
+details.guide h4{ margin:12px 0 4px; font-family:"Barlow Condensed",sans-serif; font-size:18px; font-weight:600; }
+details.guide ul{ margin:0; padding-left:18px; font-size:14px; }
+details.guide li{ margin-bottom:6px; }
+details.guide p{ font-size:14px; margin:8px 0; }
+.empty{ margin-top:30px; padding:20px; border:1px dashed var(--line); border-radius:6px; color:var(--muted); text-align:center; }
+@media (prefers-reduced-motion: no-preference){
+  .result{ animation:none; }
+}
+</style>
+</head>
+<body data-side="atk">
+<header class="bar">
+  <div>
+    <div class="title">Siege Strat Caller</div>
+    <div class="season">Y11S4 Operation Vital Signal</div>
+  </div>
+  <div class="side" role="group" aria-label="Side">
+    <button type="button" data-v="atk" aria-pressed="true">Attack</button>
+    <button type="button" data-v="def" aria-pressed="false">Defense</button>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <h1 class="mapname" id="mapName">Pick a map</h1>
+    <div class="sub" id="heroSub">Choose map and site, mark bans, and the lineup fills itself.</div>
+  </div>
+
+  <section class="step">
+    <h2>Map <small>15-map ranked pool, fixed for Y11S4</small></h2>
+    <div class="chips" id="maps"></div>
+  </section>
+
+  <section class="step" id="siteStep" hidden>
+    <h2>Site <small id="siteHint"></small></h2>
+    <div class="chips" id="sites"></div>
+  </section>
+
+  <section class="step">
+    <h2>Operators <small id="opHint">tap to ban, up to 2 per side</small></h2>
+    <div class="seg" role="group" aria-label="What tapping does"><button type="button" data-m="ban" aria-pressed="true">Mark bans</button><button type="button" data-m="main" aria-pressed="false">Mark our mains</button></div>
+    <div class="bans">
+      <div class="banbox">
+        <h3>Attackers banned</h3>
+        <p>Most banned: Solid Snake and Ace</p>
+        <div class="opgrid" id="banAtk"></div>
+        <div class="banned-line" id="banAtkLine"></div>
+      </div>
+      <div class="banbox">
+        <h3>Defenders banned</h3>
+        <p>Most banned: Mira, then Kaid</p>
+        <div class="opgrid" id="banDef"></div>
+        <div class="banned-line" id="banDefLine"></div>
+      </div>
+    </div>
+    <p style="margin:10px 0 0"><button class="clear" type="button" id="clearBans">Clear all bans</button></p>
+  </section>
+
+  <div id="out"></div>
+
+  <details class="guide">
+    <summary>Comms: how to call it</summary>
+    <p>Operator, action, location: “Smoke holding Red stairs.” Drop the action when it’s obvious: “Jäger 90.” Feeding a teammate off a drone or cam? Lead with location and stance: “Behind the bed, crouched, holding door.”</p>
+    <ul>
+      <li>Call every new or moved enemy, especially one heading toward a teammate who can’t see it.</li>
+      <li>Call every kill: who and where. A hole in their hold is a reason to push.</li>
+      <li>Call every death fast, location first, then op, so no one gets double-killed. Then stay quiet.</li>
+      <li>Call when a known enemy changes what they threaten (a Pulse switching to scan upstairs).</li>
+      <li>Don’t flood comms with small adjustments unless someone is about to swing on that info.</li>
+    </ul>
+  </details>
+
+  <details class="guide">
+    <summary>Gold/Plat checklist: where rounds are won</summary>
+    <h4>Attack</h4>
+    <ul>
+      <li>No dry peeks. Drone the room, then swing on the call.</li>
+      <li>Move in pairs. The entry swings; the partner trades within a second or it doesn’t count.</li>
+      <li>Breach order is fixed: find the claws or batteries, kill them, then “charge up.” A charge placed into live denial is a wasted round.</li>
+      <li>One player watches flank until the plant. Most lost rounds at this rank are a roamer behind you.</li>
+      <li>With 60 s or more and the numbers even or better, go plant instead of hunting the last defender.</li>
+      <li>Keep a drone for post-plant and play the defuser from a different angle than the one you planted from.</li>
+    </ul>
+    <h4>Defense</h4>
+    <ul>
+      <li>Reinforce what the setup says first, hatches included. Unreinforced key walls lose rounds before the action starts.</li>
+      <li>Shoot drones in prep and early round. Every drone they lose is intel they don’t get.</li>
+      <li>Two anchors on site, one interference roamer, at most one flank roamer. Never five in the same room.</li>
+      <li>Interference roamers play to live: stall, burn utility, fall back before the attackers reach site.</li>
+      <li>After a kill, move. Re-peeking the same angle is how you get traded.</li>
+      <li>Retake together, not one by one. With Doc or Thunderbird alive, heal up first.</li>
+    </ul>
+  </details>
+
+  <details class="season">
+    <summary>What changed this season</summary>
+    <ul>
+      <li><b>Doc remaster:</b> the Stim Pistol is gone. His E-HEAL Monitor heals or revives a teammate remotely through a patch every defender spawns with (one active at a time). An active patch stops a downed player being finished except by a headshot. Self-heal now takes 5 s.</li>
+      <li><b>Thunderbird buff:</b> 4 Kóna Stations, 10 s between shots, and a shot now clears stun and concussion and blocks them for 1.5 s. She also gets the MBZ-19.</li>
+      <li><b>MBZ-19 (new SMG):</b> 33 damage, 750 RPM, 64-round mag, low destruction. Jäger, Warden and Thunderbird.</li>
+      <li><b>Shotgun nerfs:</b> TCSG12 (Kaid, Goyo) drops to 50 damage. ACS12 (Alibi, Azami, Maestro) drops to 45 damage with a 20-round mag. Kaid and Azami are still top picks for their gadgets.</li>
+      <li><b>Bank:</b> new area behind the bank by the Alley Access spawn gives attackers a faster, covered route that changes how 2F is held.</li>
+      <li><b>Ranked:</b> split into Solo/Duo and Flex with separate ranks, and the map pool no longer rotates.</li>
+      <li><b>Carried over from Y11S3:</b> barbed wire now stops Ram’s BU-GI, Noor’s Horus Lance was buffed, Snake’s radar dropped to 3 precision charges, Valkyrie got the Glaive-12, fire damage went up to 14.</li>
+    </ul>
+  </details>
+
+  <p class="foot">Tiers and threats are built from Ubisoft’s Y11S3.3 ranked ban data (Platinum and above), the Y11S4 designer’s notes, and current site setups. Ban data predates Vital Signal, so Doc and Thunderbird are marked as rising. Roles use the WSU stratbook’s Entry, Support, Flex, Anchor and Roamer terms, and the picks lean slightly away from ops that need pro-level coordination. Your picks, bans and mains are saved on this device.</p>
+</main>
+
+<script src="data.js"></script>
+<script>
+/* ---------- State ---------- */
+let state = { side:"atk", map:null, site:null, bans:{atk:[],def:[]}, mains:{atk:[],def:[]} };
+let tapMode = "ban";
+try{ const s = JSON.parse(localStorage.getItem("r6caller")||"null"); if(s && s.bans) state = Object.assign(state, s); }catch(e){}
+if(!state.mains) state.mains = {atk:[],def:[]};
+function save(){ try{ localStorage.setItem("r6caller", JSON.stringify(state)); }catch(e){} }
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const opInfo = (side,name) => OPS[side].find(o=>o[0]===name);
+
+/* ---------- Render controls ---------- */
+function renderSide(){
+  document.body.dataset.side = state.side;
+  document.querySelectorAll(".side button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.v===state.side)));
+}
+function renderMaps(){
+  $("maps").innerHTML = MAPS.map((m,i)=>`<button class="chip" type="button" data-i="${i}" aria-pressed="${state.map===i}">${esc(m.n)}</button>`).join("");
+}
+function renderSites(){
+  const m = MAPS[state.map];
+  if(!m){ $("siteStep").hidden = true; return; }
+  $("siteStep").hidden = false;
+  $("siteHint").textContent = `${m.sites.length} sites`;
+  $("sites").innerHTML = m.sites.map((s,i)=>`<button class="chip site" type="button" data-i="${i}" aria-pressed="${state.site===i}">${esc(s[0])}</button>`).join("");
+}
+function renderBans(){
+  ["atk","def"].forEach(side=>{
+    const banned = state.bans[side];
+    const mains = state.mains[side];
+    const full = banned.length>=2;
+    const sorted = [...OPS[side]].sort((a,b)=> (TIERPTS[b[1]]-TIERPTS[a[1]]) || a[0].localeCompare(b[0]));
+    $(side==="atk"?"banAtk":"banDef").innerHTML = sorted.map(o=>{
+      const isBan = banned.includes(o[0]), isMain = mains.includes(o[0]);
+      const on = tapMode==="ban" ? isBan : isMain;
+      const dis = tapMode==="ban" && full && !isBan;
+      return `<button class="op${isMain?" main":""}${tapMode==="main"&&isBan?" isban":""}" type="button" data-side="${side}" data-n="${esc(o[0])}" aria-pressed="${on}" ${dis?"disabled":""}>${isMain?"★ ":""}${esc(o[0])}<span class="t">${o[1]}</span></button>`;
+    }).join("");
+    $(side==="atk"?"banAtkLine":"banDefLine").innerHTML = (banned.length ? `Banned: <b>${banned.map(esc).join(", ")}</b>` : "No bans yet") + (mains.length ? `<br>Our mains: <span class="mn">${mains.map(esc).join(", ")}</span>` : "");
+  });
+}
+function renderHero(){
+  const m = MAPS[state.map];
+  $("mapName").textContent = m ? m.n : "Pick a map";
+  if(!m){ $("heroSub").textContent = "Choose map and site, mark bans, and the lineup fills itself."; return; }
+  const site = state.site!=null ? m.sites[state.site][0] : "pick a site";
+  $("heroSub").innerHTML = `<b>${state.side==="atk"?"Attacking":"Defending"}</b> ${esc(site)}`;
+}
+
+/* ---------- Lineup engine ---------- */
+function score(side, name, m, s){
+  const o = opInfo(side,name); let pts = TIERPTS[o[1]];
+  const mapList = side==="atk"? m.atk : m.def;
+  if(mapList.includes(name)) pts += 14;
+  if(s){ const siteList = side==="atk"? s[3] : s[4]; if(siteList.includes(name)) pts += 12; }
+  if(RISING.has(name) && side==="def") pts += 3;
+  pts += (BANPCT[name]||0)/8;
+  return pts;
+}
+function buildLineup(side, m, s){
+  const banned = new Set(state.bans[side]);
+  const taken = new Set(); const out = [];
+  SLOTS[side].forEach(([role,label,roles,coach])=>{
+    let pool = OPS[side].filter(o=>o[2].some(r=>roles.includes(r)));
+    let ranked = pool.filter(o=>!banned.has(o[0])).map(o=>({o,p:score(side,o[0],m,s)+teamBonus(side,o[0])})).sort((a,b)=>b.p-a.p);
+    const pick = ranked.find(r=>!taken.has(r.o[0]));
+    if(pick){ taken.add(pick.o[0]); }
+    const alts = ranked.filter(r=>r!==pick && !taken.has(r.o[0])).slice(0,2).map(r=>r.o[0]);
+    const lostTo = pool.filter(o=>banned.has(o[0])).sort((a,b)=>score(side,b[0],m,s)-score(side,a[0],m,s)).map(o=>o[0]);
+    out.push({role,label,coach,pick:pick&&pick.o,alts,lost: lostTo.length && pick && score(side,lostTo[0],m,s) > pick.p ? lostTo[0] : null});
+  });
+  return out;
+}
+function threats(side, m, s){
+  const enemy = side==="atk"?"def":"atk";
+  const banned = new Set(state.bans[enemy]);
+  return OPS[enemy].filter(o=>!banned.has(o[0]) && COUNTER[o[0]])
+    .map(o=>({o,p:score(enemy,o[0],m,s) + (BANPCT[o[0]]||0)/4}))
+    .sort((a,b)=>b.p-a.p).slice(0,4).map(r=>r.o);
+}
+function banAdvice(side, m, s){
+  const enemy = side==="atk"?"def":"atk";
+  const top = OPS[enemy].filter(o=>COUNTER[o[0]]).map(o=>({n:o[0],p:score(enemy,o[0],m,s)*0.5+(BANPCT[o[0]]||0)})).sort((a,b)=>b.p-a.p);
+  const ours = OPS[side].map(o=>({n:o[0],p:score(side,o[0],m,s)*0.5+(BANPCT[o[0]]||0)})).sort((a,b)=>b.p-a.p);
+  return {ban: top.slice(0,2).map(x=>x.n), expect: ours.slice(0,2).map(x=>x.n)};
+}
+
+/* ---------- Output ---------- */
+function renderOut(){
+  const m = MAPS[state.map];
+  if(!m){ $("out").innerHTML = `<div class="empty">Pick a map to get a lineup.</div>`; return; }
+  const s = state.site!=null ? m.sites[state.site] : null;
+  const side = state.side;
+  const line = buildLineup(side,m,s);
+  const th = threats(side,m,s);
+  const adv = banAdvice(side,m,s);
+  const enemyWord = side==="atk"?"defender":"attacker";
+  const anyBans = state.bans.atk.length || state.bans.def.length;
+
+  let html = `<section class="result" aria-live="polite">
+    <h2>${side==="atk"?"Attack":"Defense"} lineup</h2>
+    <p class="lead">${s?esc(s[0]):"Map-wide picks. Choose a site for a sharper call."}</p>`;
+
+  if(!anyBans){
+    html += `<div class="callout"><b>Ban phase:</b> ban ${adv.ban.map(n=>`<b>${esc(n)}</b>`).join(" or ")} as your ${enemyWord}. Expect them to take ${adv.expect.map(esc).join(" or ")} from you; the backups below are ready either way.</div>`;
+  }
+  if(m.note){ html += `<div class="callout"><b>Map update:</b> ${esc(m.note)}</div>`; }
+
+  html += `<div class="lineup">` + line.map(sl=>{
+    if(!sl.pick) return `<div class="slot"><div class="role">${esc(sl.label)}</div><div class="pick">No option</div></div>`;
+    const o = sl.pick; const rising = RISING.has(o[0]);
+    return `<div class="slot">
+      <div class="role">${esc(sl.label)}</div>
+      <div class="pick">${esc(o[0])}<span class="tier">${o[1]}</span>${rising?'<span class="tag">Y11S4 buff</span>':""}${state.mains[side].includes(o[0])?'<span class="tag">★ our main</span>':""}${sl.lost?`<span class="tag" style="background:var(--ban);color:#fff">${esc(sl.lost)} banned</span>`:""}</div>
+      <p class="why">${esc(o[3])}</p>
+      ${sl.alts.length?`<p class="alts">If taken: <span>${sl.alts.map(esc).join("</span>, <span>")}</span></p>`:""}
+      <p class="coach">${esc(sl.coach)}</p>
+    </div>`;
+  }).join("") + `</div>`;
+
+  html += `<div class="plan">`;
+  if(s){
+    const mine = side==="atk"? s[1] : s[2];
+    const theirs = side==="atk"? s[2] : s[1];
+    html += `<div class="card"><h3>${side==="atk"?"How to hit it":"How to hold it"}</h3><p>${esc(mine)}</p>
+      <p class="other"><b>What the ${side==="atk"?"defense":"attack"} usually does:</b> ${esc(theirs)}</p></div>`;
+  } else {
+    html += `<div class="card"><h3>Site plan</h3><p class="other">Pick a site above for the setup and the attack plan.</p></div>`;
+  }
+  html += `<div class="card"><h3>Watch out for</h3><ul class="threats">` + th.map(o=>`<li><b>${esc(o[0])}</b>${BANRATE[o[0]]?`<span class="ban">banned ${esc(BANRATE[o[0]])}</span>`:""}<br>${esc(COUNTER[o[0]])}</li>`).join("") + `</ul></div>`;
+  html += `</div></section>`;
+  $("out").innerHTML = html;
+}
+
+function renderAll(){ renderSide(); renderMaps(); renderSites(); renderBans(); renderHero(); renderOut(); }
+
+/* ---------- Events ---------- */
+document.querySelector(".side").addEventListener("click",e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  state.side = b.dataset.v; save(); renderSide(); renderHero(); renderOut();
+});
+$("maps").addEventListener("click",e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  const i = +b.dataset.i; if(state.map!==i){ state.map=i; state.site=null; }
+  save(); renderMaps(); renderSites(); renderHero(); renderOut();
+});
+$("sites").addEventListener("click",e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  state.site = +b.dataset.i; save(); renderSites(); renderHero(); renderOut();
+  document.querySelector(".result")?.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth", block:"start"});
+});
+document.querySelector(".bans").addEventListener("click",e=>{
+  const b = e.target.closest("button.op"); if(!b || b.disabled) return;
+  const side = b.dataset.side, n = b.dataset.n;
+  const arr = tapMode==="ban" ? state.bans[side] : state.mains[side];
+  const i = arr.indexOf(n); if(i>=0) arr.splice(i,1); else if(tapMode==="main" || arr.length<2) arr.push(n);
+  save(); renderBans(); renderOut();
+});
+document.querySelector(".seg").addEventListener("click",e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  tapMode = b.dataset.m; document.body.dataset.mode = tapMode;
+  document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed", String(x===b)));
+  $("opHint").textContent = tapMode==="ban" ? "tap to ban, up to 2 per side" : "tap the ops your stack plays well; they get priority";
+  renderBans();
+});
+$("clearBans").addEventListener("click",()=>{ state.bans={atk:[],def:[]}; save(); renderBans(); renderOut(); });
+
+if(state.map!=null && !MAPS[state.map]){ state.map=null; state.site=null; }
+renderAll();
+</script>
+</body>
+</html>
